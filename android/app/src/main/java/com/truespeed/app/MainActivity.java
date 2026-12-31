@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.graphics.Typeface;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -29,7 +30,10 @@ public final class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private TextView networkType;
-    private TextView wifiDetails;
+    private TextView wifiSsid;
+    private TextView wifiBssid;
+    private TextView wifiSignal;
+    private TextView wifiDetailsStatus;
     private TextView downloadSpeed;
     private TextView uploadSpeed;
     private TextView testStatus;
@@ -54,22 +58,24 @@ public final class MainActivity extends Activity {
         content.setPadding(padding, padding, padding, padding);
 
         addTitle(content, "TrueSpeed", 30);
-        addTitle(content, "Network", 20);
-        networkType = addText(content, "Checking connection…");
-        wifiDetails = addText(content, "Tap Refresh Wi-Fi details to show the network name, AP address, and signal.");
+        addSectionTitle(content, "Connection");
+        networkType = addDetailRow(content, "Type", "Checking connection…", false);
+        wifiSsid = addDetailRow(content, "Network name (SSID)", "Unavailable", false);
+        wifiBssid = addDetailRow(content, "Access point (BSSID)", "Unavailable", false);
+        wifiSignal = addDetailRow(content, "Wi-Fi signal", "Unavailable", false);
         Button refreshButton = new Button(this);
         refreshButton.setText("Refresh Wi-Fi details");
         styleActionButton(refreshButton);
         refreshButton.setOnClickListener(view -> refreshWifiDetails(true));
         content.addView(refreshButton);
+        wifiDetailsStatus = addNote(content,
+                "Tap Refresh Wi-Fi details to show the network name, AP address, and signal.");
+        addNote(content,
+                "SSID/BSSID access uses Nearby devices permission on Android 13+, or location permission on older versions. TrueSpeed does not collect location.");
 
-        addTitle(content, "Speed", 20);
-        downloadSpeed = addText(content, "Download: —");
-        uploadSpeed = addText(content, "Upload: —");
-        TextView permissionHint = addText(content,
-                "SSID/BSSID access uses the Nearby devices permission on Android 13+, "
-                        + "or location permission on older versions. TrueSpeed does not collect location.");
-        permissionHint.setTextSize(13);
+        addSectionTitle(content, "Speed test");
+        downloadSpeed = addDetailRow(content, "Download", "—", true);
+        uploadSpeed = addDetailRow(content, "Upload", "—", true);
         runTestButton = new Button(this);
         runTestButton.setText("Run speed test");
         styleActionButton(runTestButton);
@@ -104,7 +110,7 @@ public final class MainActivity extends Activity {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 refreshNetworkInfo();
             } else {
-                wifiDetails.setText("Wi-Fi details unavailable: permission was not granted.");
+                setWifiUnavailable("Wi-Fi details unavailable: permission was not granted.");
             }
         }
     }
@@ -128,19 +134,17 @@ public final class MainActivity extends Activity {
             currentTransport = "Other network";
         }
         if (networkType != null) {
-            networkType.setText("Connection: " + currentTransport);
+            networkType.setText(currentTransport);
         }
 
         if (!"Wi-Fi".equals(currentTransport)) {
-            if (wifiDetails != null) {
-                wifiDetails.setText("Wi-Fi name, AP address, and signal: not connected by Wi-Fi.");
-            }
+            setWifiUnavailable("Wi-Fi details are unavailable when not connected by Wi-Fi.");
             return;
         }
         if (hasWifiPermission()) {
             readWifiDetails();
-        } else if (wifiDetails != null) {
-            wifiDetails.setText("Tap Refresh Wi-Fi details to grant the permission needed to read SSID/BSSID.");
+        } else if (wifiDetailsStatus != null) {
+            setWifiUnavailable("Tap Refresh Wi-Fi details to grant permission to read SSID/BSSID.");
         }
     }
 
@@ -171,7 +175,7 @@ public final class MainActivity extends Activity {
         try {
             WifiInfo info = connectedWifiInfo();
             if (info == null) {
-                wifiDetails.setText("Wi-Fi details are unavailable on this device.");
+                setWifiUnavailable("Wi-Fi details are unavailable on this device.");
                 return;
             }
 
@@ -179,11 +183,23 @@ public final class MainActivity extends Activity {
             String bssid = cleanWifiValue(info.getBSSID(), "02:00:00:00:00:00");
             int rssi = info.getRssi();
             String signal = rssi == WifiInfo.INVALID_RSSI ? "Unavailable" : rssi + " dBm";
-            wifiDetails.setText("Network name (SSID): " + ssid
-                    + "\nAccess point (BSSID): " + bssid
-                    + "\nWi-Fi signal: " + signal);
+            wifiSsid.setText(ssid);
+            wifiBssid.setText(bssid);
+            wifiSignal.setText(signal);
+            wifiDetailsStatus.setText("Wi-Fi details updated.");
         } catch (SecurityException e) {
-            wifiDetails.setText("Wi-Fi details are unavailable. Check the Nearby devices permission.");
+            setWifiUnavailable("Wi-Fi details are unavailable. Check the required permission.");
+        }
+    }
+
+    private void setWifiUnavailable(String status) {
+        if (wifiSsid != null) {
+            wifiSsid.setText("Unavailable");
+            wifiBssid.setText("Unavailable");
+            wifiSignal.setText("Unavailable");
+        }
+        if (wifiDetailsStatus != null) {
+            wifiDetailsStatus.setText(status);
         }
     }
 
@@ -218,8 +234,8 @@ public final class MainActivity extends Activity {
         if (!beginOperation()) {
             return;
         }
-        downloadSpeed.setText("Download: —");
-        uploadSpeed.setText("Upload: —");
+        downloadSpeed.setText("—");
+        uploadSpeed.setText("—");
         testStatus.setText("Checking server…");
         executor.execute(() -> {
             try {
@@ -227,11 +243,11 @@ public final class MainActivity extends Activity {
                 client.checkServer();
                 mainHandler.post(() -> testStatus.setText("Downloading…"));
                 double downloadMbps = client.downloadMbps();
-                mainHandler.post(() -> downloadSpeed.setText(formatSpeed("Download", downloadMbps)));
+                mainHandler.post(() -> downloadSpeed.setText(formatSpeed(downloadMbps)));
                 mainHandler.post(() -> testStatus.setText("Uploading…"));
                 double uploadMbps = client.uploadMbps();
                 mainHandler.post(() -> {
-                    uploadSpeed.setText(formatSpeed("Upload", uploadMbps));
+                    uploadSpeed.setText(formatSpeed(uploadMbps));
                     testStatus.setText("Test complete");
                 });
             } catch (IOException e) {
@@ -273,14 +289,41 @@ public final class MainActivity extends Activity {
         return speedTestClient;
     }
 
-    private static String formatSpeed(String label, double mbps) {
-        return String.format(Locale.US, "%s: %.1f Mbps", label, mbps);
+    private static String formatSpeed(double mbps) {
+        return String.format(Locale.US, "%.1f Mbps", mbps);
     }
 
     private void addTitle(LinearLayout parent, String value, float size) {
         TextView view = addText(parent, value);
         view.setTextSize(size);
         view.setPadding(0, 20, 0, 4);
+    }
+
+    private void addSectionTitle(LinearLayout parent, String value) {
+        TextView view = addText(parent, value);
+        view.setTextSize(24);
+        view.setTypeface(null, Typeface.BOLD);
+        view.setTextColor(getColor(android.R.color.holo_blue_dark));
+        view.setPadding(0, 24, 0, 8);
+    }
+
+    private TextView addDetailRow(LinearLayout parent, String label, String value, boolean emphasized) {
+        TextView labelView = addText(parent, label);
+        labelView.setTextSize(15);
+        labelView.setTypeface(null, Typeface.BOLD);
+        labelView.setTextColor(getColor(android.R.color.holo_blue_dark));
+
+        TextView valueView = addText(parent, value);
+        valueView.setTextSize(emphasized ? 28 : 19);
+        valueView.setTypeface(null, Typeface.BOLD);
+        return valueView;
+    }
+
+    private TextView addNote(LinearLayout parent, String value) {
+        TextView view = addText(parent, value);
+        view.setTextSize(13);
+        view.setTextColor(getColor(android.R.color.darker_gray));
+        return view;
     }
 
     private TextView addText(LinearLayout parent, String value) {

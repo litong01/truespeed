@@ -13,7 +13,7 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    GroupBox("Connection") {
+                    GroupBox {
                         VStack(alignment: .leading, spacing: 8) {
                             detailRow("Type", model.connectionType)
                             detailRow("Network name (SSID)", model.ssid)
@@ -32,12 +32,14 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    } label: {
+                        sectionTitle("Connection")
                     }
 
-                    GroupBox("Speed test") {
+                    GroupBox {
                         VStack(alignment: .leading, spacing: 8) {
-                            detailRow("Download", speed(model.downloadMbps))
-                            detailRow("Upload", speed(model.uploadMbps))
+                            detailRow("Download", speed(model.downloadMbps), emphasized: true)
+                            detailRow("Upload", speed(model.uploadMbps), emphasized: true)
                             Button {
                                 model.runSpeedTest()
                             } label: {
@@ -55,6 +57,8 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    } label: {
+                        sectionTitle("Speed test")
                     }
                 }
                 .padding()
@@ -63,12 +67,19 @@ struct ContentView: View {
         }
     }
 
-    private func detailRow(_ label: String, _ value: String) -> some View {
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.title3.weight(.bold))
+            .foregroundStyle(Color.accentColor)
+    }
+
+    private func detailRow(_ label: String, _ value: String, emphasized: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
             Text(value)
+                .font(emphasized ? .title2.weight(.bold) : .body.weight(.semibold))
                 .textSelection(.enabled)
         }
     }
