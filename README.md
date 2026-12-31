@@ -104,6 +104,18 @@ app, not an iPhone-installable IPA; creating a device IPA requires Apple
 signing credentials and a provisioning profile. These workflows do not upload
 anything to Apple Store Connect or Google Play.
 
+On pushes to `main` (and manual runs on `main`), the workflow also builds and
+pushes the helper image to Docker Hub for `linux/amd64` and `linux/arm64`. Set
+the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`; the token
+needs permission to push images. The image is published as
+`DOCKERHUB_USERNAME/truespeed:latest` and with a short commit-SHA tag. For
+example:
+
+```sh
+docker pull YOUR_DOCKERHUB_USERNAME/truespeed:latest
+docker run --rm -p 8787:8787 YOUR_DOCKERHUB_USERNAME/truespeed:latest
+```
+
 ## Development
 
 Run the Go tests in the Go container without installing Go on the host:
