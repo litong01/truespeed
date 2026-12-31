@@ -38,5 +38,22 @@
 	<string>iOS requires location permission to provide the current Wi-Fi name and access point address. TrueSpeed does not collect your location.</string>
 	<key>SpeedTestServerURL</key>
 	<string>$(SPEEDTEST_SERVER_URL)</string>
+	<key>SpeedTestDataSizeMiB</key>
+	<string>$(DATA_SIZE)</string>
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
 </dict>
 </plist>

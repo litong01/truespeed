@@ -6,7 +6,8 @@ struct ContentView: View {
     init() {
         let serverURL = Bundle.main.infoDictionary?["SpeedTestServerURL"] as? String
             ?? "https://example.invalid"
-        _model = StateObject(wrappedValue: DiagnosticsModel(serverURL: serverURL))
+        let dataSizeMiB = Bundle.main.infoDictionary?["SpeedTestDataSizeMiB"] as? String ?? "16"
+        _model = StateObject(wrappedValue: DiagnosticsModel(serverURL: serverURL, dataSizeMiB: dataSizeMiB))
     }
 
     var body: some View {

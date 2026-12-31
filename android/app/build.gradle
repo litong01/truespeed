@@ -5,6 +5,18 @@ plugins {
 def speedTestServerUrl = providers.gradleProperty('speedTestServerUrl')
         .orElse('https://example.invalid')
         .get()
+def dataSizeValue = providers.gradleProperty('DATA_SIZE')
+        .orElse('16')
+        .get()
+def dataSizeMiB
+try {
+    dataSizeMiB = Integer.parseInt(dataSizeValue)
+} catch (NumberFormatException e) {
+    throw new GradleException('DATA_SIZE must be an integer from 2 to 64 MiB.', e)
+}
+if (dataSizeMiB < 2 || dataSizeMiB > 64) {
+    throw new GradleException('DATA_SIZE must be an integer from 2 to 64 MiB.')
+}
 def escapedServerUrl = speedTestServerUrl
         .replace('\\', '\\\\')
         .replace('"', '\\"')
@@ -20,6 +32,7 @@ android {
         versionCode 1
         versionName '0.1.0'
         buildConfigField 'String', 'SPEEDTEST_SERVER_URL', "\"${escapedServerUrl}\""
+        buildConfigField 'int', 'DATA_SIZE', "${dataSizeMiB}"
         manifestPlaceholders = [allowHttp: 'false']
     }
 

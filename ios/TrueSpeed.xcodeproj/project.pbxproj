@@ -11,6 +11,7 @@
 		A10000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* ContentView.swift */; };
 		A10000000000000000000003 /* DiagnosticsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* DiagnosticsModel.swift */; };
 		A10000000000000000000004 /* SpeedTestClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* SpeedTestClient.swift */; };
+		A10000000000000000000005 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,6 +22,7 @@
 		A20000000000000000000005 /* DiagnosticsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsModel.swift; sourceTree = "<group>"; };
 		A20000000000000000000006 /* SpeedTestClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedTestClient.swift; sourceTree = "<group>"; };
 		A20000000000000000000007 /* TrueSpeed.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TrueSpeed.entitlements; sourceTree = "<group>"; };
+		A20000000000000000000008 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,6 +52,7 @@
 				A20000000000000000000004 /* Info.plist */,
 				A20000000000000000000005 /* DiagnosticsModel.swift */,
 				A20000000000000000000006 /* SpeedTestClient.swift */,
+				A20000000000000000000008 /* LaunchScreen.storyboard */,
 				A20000000000000000000007 /* TrueSpeed.entitlements */,
 			);
 			path = TrueSpeed;
@@ -120,6 +123,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000005 /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -234,6 +238,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.truespeed.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				DATA_SIZE = 16;
 				SPEEDTEST_SERVER_URL = "http://127.0.0.1:8787";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -253,6 +258,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.truespeed.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				DATA_SIZE = 16;
 				SPEEDTEST_SERVER_URL = "http://127.0.0.1:8787";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

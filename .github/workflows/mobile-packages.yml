@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SPEEDTEST_SERVER_URL: ${{ vars.SPEEDTEST_SERVER_URL || 'https://example.invalid' }}
+      DATA_SIZE: ${{ vars.DATA_SIZE || '16' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v6
@@ -40,7 +41,7 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build debug APK
-        run: gradle --no-daemon --project-dir android assembleDebug "-PspeedTestServerUrl=$SPEEDTEST_SERVER_URL"
+        run: gradle --no-daemon --project-dir android assembleDebug "-PspeedTestServerUrl=$SPEEDTEST_SERVER_URL" "-PDATA_SIZE=$DATA_SIZE"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -55,6 +56,7 @@ jobs:
     runs-on: macos-15
     env:
       SPEEDTEST_SERVER_URL: ${{ vars.SPEEDTEST_SERVER_URL || 'https://example.invalid' }}
+      DATA_SIZE: ${{ vars.DATA_SIZE || '16' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v6
@@ -70,6 +72,7 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             "SPEEDTEST_SERVER_URL=$SPEEDTEST_SERVER_URL" \
+            "DATA_SIZE=$DATA_SIZE" \
             build
 
       - name: Package simulator app

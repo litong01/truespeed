@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         try {
-            speedTestClient = new SpeedTestClient(BuildConfig.SPEEDTEST_SERVER_URL);
+            speedTestClient = new SpeedTestClient(BuildConfig.SPEEDTEST_SERVER_URL, BuildConfig.DATA_SIZE);
         } catch (IOException e) {
             configurationError = e.getMessage();
         }
@@ -237,18 +237,14 @@ public final class MainActivity extends Activity {
         }
         downloadSpeed.setText("—");
         uploadSpeed.setText("—");
-        testStatus.setText("Checking server…");
+        testStatus.setText("Running speed test…");
         executor.execute(() -> {
             try {
                 SpeedTestClient client = requireClient();
-                client.checkServer();
-                mainHandler.post(() -> testStatus.setText("Downloading…"));
-                double downloadMbps = client.downloadMbps();
-                mainHandler.post(() -> downloadSpeed.setText(formatSpeed(downloadMbps)));
-                mainHandler.post(() -> testStatus.setText("Uploading…"));
-                double uploadMbps = client.uploadMbps();
+                SpeedTestClient.SpeedTestResult result = client.runSpeedTest();
                 mainHandler.post(() -> {
-                    uploadSpeed.setText(formatSpeed(uploadMbps));
+                    downloadSpeed.setText(formatSpeed(result.downloadMbps));
+                    uploadSpeed.setText(formatSpeed(result.uploadMbps));
                     testStatus.setText("Test complete");
                 });
             } catch (IOException e) {

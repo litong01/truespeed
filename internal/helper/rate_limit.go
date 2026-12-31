@@ -63,9 +63,16 @@ func newDefaultRateLimiter() *rateLimiter {
 }
 
 func (l *rateLimiter) acquire(client string, now time.Time) (bool, time.Duration) {
+	return l.acquireCost(client, 1, now)
+}
+
+func (l *rateLimiter) acquireCost(client string, cost int, now time.Time) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	if cost < 1 || float64(cost) > l.burst {
+		return false, time.Second
+	}
 	if now.After(l.nextCleanup) {
 		l.cleanup(now)
 		l.nextCleanup = now.Add(clientCleanupInterval)
@@ -90,30 +97,34 @@ func (l *rateLimiter) acquire(client string, now time.Time) (bool, time.Duration
 		state.refilled = now
 	}
 
-	if l.globalInFlight >= l.globalLimit || state.inFlight >= l.perClientLimit {
+	if l.globalInFlight+cost > l.globalLimit || state.inFlight+cost > l.perClientLimit {
 		return false, time.Second
 	}
-	if state.tokens < 1 {
-		wait := time.Duration(math.Ceil((1-state.tokens)/l.requestsPerSec)) * time.Second
+	if state.tokens < float64(cost) {
+		wait := time.Duration(math.Ceil((float64(cost)-state.tokens)/l.requestsPerSec)) * time.Second
 		if wait < time.Second {
 			wait = time.Second
 		}
 		return false, wait
 	}
 
-	state.tokens--
-	state.inFlight++
-	l.globalInFlight++
+	state.tokens -= float64(cost)
+	state.inFlight += cost
+	l.globalInFlight += cost
 	return true, 0
 }
 
 func (l *rateLimiter) release(client string) {
+	l.releaseCost(client, 1)
+}
+
+func (l *rateLimiter) releaseCost(client string, cost int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	if state, exists := l.clients[client]; exists && state.inFlight > 0 {
-		state.inFlight--
-		l.globalInFlight--
+	if state, exists := l.clients[client]; exists && state.inFlight >= cost {
+		state.inFlight -= cost
+		l.globalInFlight -= cost
 	}
 }
 
@@ -126,16 +137,24 @@ func (l *rateLimiter) cleanup(now time.Time) {
 }
 
 func limitTransfers(next http.Handler, limiter *rateLimiter, trustedProxyCount int) http.Handler {
+	return limitTransfersWithCost(next, limiter, trustedProxyCount, 1)
+}
+
+func limitTransferPair(next http.Handler, limiter *rateLimiter, trustedProxyCount int) http.Handler {
+	return limitTransfersWithCost(next, limiter, trustedProxyCount, 2)
+}
+
+func limitTransfersWithCost(next http.Handler, limiter *rateLimiter, trustedProxyCount, cost int) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		client := clientAddress(r, trustedProxyCount)
-		allowed, retryAfter := limiter.acquire(client, time.Now())
+		allowed, retryAfter := limiter.acquireCost(client, cost, time.Now())
 		if !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retryAfter.Seconds()))))
 			w.Header().Set("Cache-Control", "no-store")
 			http.Error(w, "too many speed-test requests; retry later", http.StatusTooManyRequests)
 			return
 		}
-		defer limiter.release(client)
+		defer limiter.releaseCost(client, cost)
 		next.ServeHTTP(w, r)
 	})
 }

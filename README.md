@@ -33,7 +33,9 @@ The download and upload endpoints use an in-memory per-client token bucket:
 five transfer requests per minute with a burst of two, at most two concurrent
 transfers per client, and at most 16 concurrent transfers per container
 instance. Each transfer remains capped at 64 MiB. Requests over the limit get
-HTTP 429 and a `Retry-After` header.
+HTTP 429 and a `Retry-After` header. The mobile app uses one combined upload
+and download request that reserves both transfer permits atomically, so a
+rate-limited test cannot report only one direction as successful.
 
 The client address defaults to the TCP peer address. If a trusted proxy appends
 client/proxy addresses to `X-Forwarded-For`, set `TRUSTED_PROXY_COUNT` to the
@@ -54,16 +56,26 @@ limit by itself is not a hard cap on Cloud Run spend.
 - `GET /v1/download?bytes=8388608` streams test data to measure download
   throughput. The default is 8 MiB; requests are limited to 64 MiB.
 - `POST /v1/upload` accepts an `application/octet-stream` body up to 64 MiB and
-  returns the received byte count and measured rate as JSON.
+  returns the received byte count and a server-side read rate as JSON. When
+  requests pass through a buffering proxy such as Cloud Run, that server-side
+  rate may not represent the client's upload time.
+- `POST /v1/speed-test?downloadBytes=4194304` accepts an upload body and
+  returns the requested number of download test bytes. The response defaults
+  to 8 MiB; both directions are capped at 64 MiB. It reserves both transfer
+  permits together and is used by the mobile apps to produce an all-or-nothing
+  test result.
 
 ## Mobile network diagnostics
 
 The native apps show the current connection type and provide prominent
 **Refresh Wi-Fi details** and **Run speed test** buttons. The configured server
-URL is not shown in the app. A speed test checks `GET /v1/health`, then
-downloads 16 MiB and uploads 4 MiB to the configured server. Results are
-decimal Mbps. A test to a Cloud Run URL measures the phone-to-cloud internet
-path; a test to a helper on the same LAN measures the path to that computer.
+URL is not shown in the app. The build-time `DATA_SIZE` setting is an integer
+from 2 to 64 MiB: each test uploads that many MiB and downloads half as much.
+The default is `DATA_SIZE=16`, so the test uploads 16 MiB and downloads 8 MiB
+through `POST /v1/speed-test`. Results are decimal Mbps measured by the client
+for each direction; the app displays results only when both transfers
+complete. A test to a Cloud Run URL measures the phone-to-cloud internet path;
+a test to a helper on the same LAN measures the path to that computer.
 HTTP 429 responses are shown with the server's retry delay.
 
 Android reports the Wi-Fi SSID, BSSID, and RSSI in dBm when the OS permission is
@@ -95,8 +107,11 @@ helper measures only the network path to the computer or NAS running it.
 The GitHub Actions workflow in `.github/workflows/mobile-packages.yml` builds
 both native apps on pushes to `main`, pull requests, and manual runs. Set
 the repository variable `SPEEDTEST_SERVER_URL` to bake a server URL into that
-build; if unset, the apps use `https://example.invalid`. The URL is
-configuration, not a secret.
+build; if unset, the apps use `https://example.invalid`. Optionally set the
+repository variable `DATA_SIZE` to an integer MiB value from 2 to 64; it
+defaults to `16`. The apps upload `DATA_SIZE` MiB and download half that size.
+For local builds, set the Xcode build setting `DATA_SIZE` or pass
+`-PDATA_SIZE=16` to Gradle. These settings are configuration, not secrets.
 
 Download the resulting APK and iOS simulator app from the workflow run's
 artifacts. Android produces a debug APK. iOS produces an unsigned simulator

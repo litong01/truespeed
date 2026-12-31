@@ -2,58 +2,51 @@ import Foundation
 
 struct SpeedTestClient {
     private let baseURL: String
-    private let downloadBytes = 16 * 1024 * 1024
-    private let uploadBytes = 4 * 1024 * 1024
+    private let dataSizeMiB: String
 
-    init(baseURL: String) {
+    init(baseURL: String, dataSizeMiB: String) {
         self.baseURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        self.dataSizeMiB = dataSizeMiB
     }
 
-    func checkServer() async throws {
-        var request = URLRequest(url: try endpoint("health"))
-        request.timeoutInterval = 10
-        let (_, response) = try await URLSession.shared.data(for: request)
-        try requireStatus(response, expected: 204)
-    }
-
-    func downloadMbps() async throws -> Double {
-        var request = URLRequest(
-            url: try endpoint("download", queryItems: [URLQueryItem(name: "bytes", value: "\(downloadBytes)")])
-        )
-        request.timeoutInterval = 120
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        let start = DispatchTime.now().uptimeNanoseconds
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let elapsed = DispatchTime.now().uptimeNanoseconds - start
-
-        try requireStatus(response, expected: 200)
-        guard data.count == downloadBytes else {
-            throw SpeedTestError.incompleteDownload
+    func runSpeedTest() async throws -> (downloadMbps: Double, uploadMbps: Double) {
+        guard let sizeMiB = Int(dataSizeMiB), (2...64).contains(sizeMiB) else {
+            throw SpeedTestError.invalidDataSize
         }
-        return try measuredMbps(bytes: data.count, elapsedNanoseconds: elapsed)
-    }
-
-    func uploadMbps() async throws -> Double {
-        var request = URLRequest(url: try endpoint("upload"))
+        let uploadBytes = sizeMiB * 1024 * 1024
+        let downloadBytes = uploadBytes / 2
+        var request = URLRequest(url: try endpoint(
+            "speed-test",
+            queryItems: [URLQueryItem(name: "downloadBytes", value: "\(downloadBytes)")]
+        ))
         request.httpMethod = "POST"
         request.timeoutInterval = 120
         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         let payload = Data(repeating: 0x5A, count: uploadBytes)
-        let (data, response) = try await URLSession.shared.upload(for: request, from: payload)
 
-        try requireStatus(response, expected: 200)
+        let delegate = SpeedTestTransferDelegate()
+        let session = URLSession(
+            configuration: .ephemeral,
+            delegate: delegate,
+            delegateQueue: nil
+        )
+        let transfer = try await delegate.perform(session: session, request: request, payload: payload)
+
+        try requireStatus(transfer.response, expected: 200)
         guard
-            let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let bytes = (result["bytes"] as? NSNumber)?.intValue,
-            let bitsPerSecond = (result["bitsPerSecond"] as? NSNumber)?.doubleValue,
-            bytes == uploadBytes,
-            bitsPerSecond.isFinite,
-            bitsPerSecond > 0
+            let reportedUploadBytes = Int(transfer.response.value(forHTTPHeaderField: "X-Speed-Test-Upload-Bytes") ?? ""),
+            reportedUploadBytes == uploadBytes,
+            transfer.downloadBytesReceived == downloadBytes
         else {
-            throw SpeedTestError.invalidUploadResult
+            throw SpeedTestError.invalidSpeedTestResult
         }
-        return bitsPerSecond / 1_000_000
+
+        return (
+            try measuredMbps(bytes: transfer.downloadBytesReceived, elapsedNanoseconds: transfer.downloadElapsedNanoseconds),
+            try measuredMbps(bytes: reportedUploadBytes, elapsedNanoseconds: transfer.uploadElapsedNanoseconds)
+        )
     }
 
     private func endpoint(_ path: String, queryItems: [URLQueryItem] = []) throws -> URL {
@@ -79,10 +72,7 @@ struct SpeedTestClient {
         return url
     }
 
-    private func requireStatus(_ response: URLResponse, expected: Int) throws {
-        guard let response = response as? HTTPURLResponse else {
-            throw SpeedTestError.invalidResponse
-        }
+    private func requireStatus(_ response: HTTPURLResponse, expected: Int) throws {
         guard response.statusCode == expected else {
             let retryAfter = response.value(forHTTPHeaderField: "Retry-After")
             throw SpeedTestError.serverStatus(response.statusCode, retryAfter)
@@ -98,11 +88,108 @@ struct SpeedTestClient {
     }
 }
 
+private struct SpeedTestTransfer {
+    let response: HTTPURLResponse
+    let downloadBytesReceived: Int
+    let uploadElapsedNanoseconds: UInt64
+    let downloadElapsedNanoseconds: UInt64
+}
+
+private final class SpeedTestTransferDelegate: NSObject, URLSessionDataDelegate {
+    private var continuation: CheckedContinuation<SpeedTestTransfer, Error>?
+    private var requestStartNanoseconds: UInt64 = 0
+    private var responseStartNanoseconds: UInt64?
+    private var firstUploadProgressNanoseconds: UInt64?
+    private var lastUploadProgressNanoseconds: UInt64?
+    private var response: HTTPURLResponse?
+    private var downloadBytesReceived = 0
+
+    func perform(
+        session: URLSession,
+        request: URLRequest,
+        payload: Data
+    ) async throws -> SpeedTestTransfer {
+        try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            requestStartNanoseconds = DispatchTime.now().uptimeNanoseconds
+            session.uploadTask(with: request, from: payload).resume()
+        }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        self.response = response as? HTTPURLResponse
+        responseStartNanoseconds = DispatchTime.now().uptimeNanoseconds
+        completionHandler(.allow)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didSendBodyData bytesSent: Int64,
+        totalBytesSent: Int64,
+        totalBytesExpectedToSend: Int64
+    ) {
+        guard bytesSent > 0 else { return }
+        let now = DispatchTime.now().uptimeNanoseconds
+        if firstUploadProgressNanoseconds == nil {
+            firstUploadProgressNanoseconds = now
+        }
+        lastUploadProgressNanoseconds = now
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        downloadBytesReceived += data.count
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        defer { session.finishTasksAndInvalidate() }
+        guard let continuation else { return }
+        self.continuation = nil
+
+        if let error {
+            continuation.resume(throwing: error)
+            return
+        }
+        guard
+            let response,
+            let responseStartNanoseconds,
+            responseStartNanoseconds > requestStartNanoseconds
+        else {
+            continuation.resume(throwing: SpeedTestError.invalidResponse)
+            return
+        }
+
+        let completedNanoseconds = DispatchTime.now().uptimeNanoseconds
+        guard completedNanoseconds > responseStartNanoseconds else {
+            continuation.resume(throwing: SpeedTestError.measurementTooShort)
+            return
+        }
+        let uploadElapsed: UInt64
+        if let firstUploadProgressNanoseconds, let lastUploadProgressNanoseconds,
+           lastUploadProgressNanoseconds > firstUploadProgressNanoseconds {
+            uploadElapsed = lastUploadProgressNanoseconds - firstUploadProgressNanoseconds
+        } else {
+            uploadElapsed = responseStartNanoseconds - requestStartNanoseconds
+        }
+        continuation.resume(returning: SpeedTestTransfer(
+            response: response,
+            downloadBytesReceived: downloadBytesReceived,
+            uploadElapsedNanoseconds: uploadElapsed,
+            downloadElapsedNanoseconds: completedNanoseconds - responseStartNanoseconds
+        ))
+    }
+}
+
 private enum SpeedTestError: LocalizedError {
     case invalidServerURL
     case invalidResponse
-    case incompleteDownload
-    case invalidUploadResult
+    case invalidDataSize
+    case invalidSpeedTestResult
     case measurementTooShort
     case serverStatus(Int, String?)
 
@@ -112,10 +199,10 @@ private enum SpeedTestError: LocalizedError {
             return "The configured server URL is not a valid HTTP(S) base URL."
         case .invalidResponse:
             return "The server returned a non-HTTP response."
-        case .incompleteDownload:
-            return "The server returned an incomplete download."
-        case .invalidUploadResult:
-            return "The server returned an invalid upload measurement."
+        case .invalidDataSize:
+            return "DATA_SIZE must be an integer from 2 to 64 MiB."
+        case .invalidSpeedTestResult:
+            return "The server returned an invalid speed-test transfer."
         case .measurementTooShort:
             return "The transfer completed too quickly to measure."
         case let .serverStatus(status, retryAfter):

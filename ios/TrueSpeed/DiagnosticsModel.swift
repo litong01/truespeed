@@ -23,8 +23,8 @@ final class DiagnosticsModel: NSObject, ObservableObject, @preconcurrency CLLoca
     private var hasWiFiConnection = false
     private var waitingForLocationPermission = false
 
-    init(serverURL: String) {
-        client = SpeedTestClient(baseURL: serverURL)
+    init(serverURL: String, dataSizeMiB: String) {
+        client = SpeedTestClient(baseURL: serverURL, dataSizeMiB: dataSizeMiB)
         super.init()
         locationManager.delegate = self
 
@@ -53,16 +53,14 @@ final class DiagnosticsModel: NSObject, ObservableObject, @preconcurrency CLLoca
         isBusy = true
         downloadMbps = nil
         uploadMbps = nil
-        testStatus = "Checking server…"
+        testStatus = "Running speed test…"
 
         Task {
             defer { isBusy = false }
             do {
-                try await client.checkServer()
-                testStatus = "Downloading…"
-                downloadMbps = try await client.downloadMbps()
-                testStatus = "Uploading…"
-                uploadMbps = try await client.uploadMbps()
+                let result = try await client.runSpeedTest()
+                downloadMbps = result.downloadMbps
+                uploadMbps = result.uploadMbps
                 testStatus = "Test complete"
             } catch {
                 testStatus = "Test failed: \(error.localizedDescription)"

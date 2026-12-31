@@ -32,6 +32,26 @@ func TestRateLimiterAppliesBurstAndRefill(t *testing.T) {
 	}
 }
 
+func TestRateLimiterReservesTransferPairAtomically(t *testing.T) {
+	limiter := newRateLimiter(5, 2, 2, 16, 10)
+	now := time.Now()
+
+	if allowed, _ := limiter.acquireCost("192.0.2.1", 2, now); !allowed {
+		t.Fatal("request with the full pair budget was rejected")
+	}
+	limiter.releaseCost("192.0.2.1", 2)
+
+	if allowed, retryAfter := limiter.acquireCost("192.0.2.1", 2, now.Add(12*time.Second)); allowed {
+		t.Fatal("request with only one refilled token was allowed")
+	} else if retryAfter <= 0 {
+		t.Fatalf("retryAfter = %s, want positive duration", retryAfter)
+	}
+
+	if allowed, _ := limiter.acquireCost("192.0.2.1", 2, now.Add(24*time.Second)); !allowed {
+		t.Fatal("request after the full pair budget refilled was rejected")
+	}
+}
+
 func TestRateLimiterLimitsConcurrentRequests(t *testing.T) {
 	limiter := newRateLimiter(5, 2, 1, 1, 10)
 	now := time.Now()
