@@ -26,6 +26,7 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private static final int WIFI_PERMISSION_REQUEST = 1001;
+    private static final int INVALID_RSSI_DBM = -127;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -182,7 +183,7 @@ public final class MainActivity extends Activity {
             String ssid = cleanWifiValue(info.getSSID(), WifiManager.UNKNOWN_SSID);
             String bssid = cleanWifiValue(info.getBSSID(), "02:00:00:00:00:00");
             int rssi = info.getRssi();
-            String signal = rssi == WifiInfo.INVALID_RSSI ? "Unavailable" : rssi + " dBm";
+            String signal = rssi == INVALID_RSSI_DBM ? "Unavailable" : rssi + " dBm";
             wifiSsid.setText(ssid);
             wifiBssid.setText(bssid);
             wifiSignal.setText(signal);
