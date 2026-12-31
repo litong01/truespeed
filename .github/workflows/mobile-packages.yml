@@ -89,6 +89,44 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  macos:
+    name: macOS app
+    runs-on: macos-15
+    env:
+      SPEEDTEST_SERVER_URL: ${{ vars.SPEEDTEST_SERVER_URL || 'https://example.invalid' }}
+      DATA_SIZE: ${{ vars.DATA_SIZE || '16' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Build macOS app
+        run: |
+          xcodebuild \
+            -project ios/TrueSpeed.xcodeproj \
+            -scheme TrueSpeedMac \
+            -configuration Debug \
+            -sdk macosx \
+            -destination 'platform=macOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            "SPEEDTEST_SERVER_URL=$SPEEDTEST_SERVER_URL" \
+            "DATA_SIZE=$DATA_SIZE" \
+            build
+
+      - name: Package macOS app
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/Build/Products/Debug/TrueSpeedMac.app \
+            build/TrueSpeed-macOS.zip
+
+      - name: Upload macOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: truespeed-macos-app
+          path: build/TrueSpeed-macOS.zip
+          if-no-files-found: error
+          retention-days: 14
+
   helper-container:
     name: Build and push helper container
     runs-on: ubuntu-latest
