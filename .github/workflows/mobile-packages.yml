@@ -1,0 +1,85 @@
+name: Mobile packages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android debug APK
+    runs-on: ubuntu-latest
+    env:
+      SPEEDTEST_SERVER_URL: ${{ vars.SPEEDTEST_SERVER_URL || 'https://example.invalid' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+          cache-provider: basic
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build debug APK
+        run: gradle --no-daemon --project-dir android assembleDebug "-PspeedTestServerUrl=$SPEEDTEST_SERVER_URL"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: truespeed-android-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: iOS simulator app
+    runs-on: macos-15
+    env:
+      SPEEDTEST_SERVER_URL: ${{ vars.SPEEDTEST_SERVER_URL || 'https://example.invalid' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Build simulator app
+        run: |
+          xcodebuild \
+            -project ios/TrueSpeed.xcodeproj \
+            -scheme TrueSpeed \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            "SPEEDTEST_SERVER_URL=$SPEEDTEST_SERVER_URL" \
+            build
+
+      - name: Package simulator app
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/Build/Products/Debug-iphonesimulator/TrueSpeed.app \
+            build/TrueSpeed-iOS-simulator.zip
+
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: truespeed-ios-simulator-app
+          path: build/TrueSpeed-iOS-simulator.zip
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+def speedTestServerUrl = providers.gradleProperty('speedTestServerUrl')
+        .orElse('https://example.invalid')
+        .get()
+def escapedServerUrl = speedTestServerUrl
+        .replace('\\', '\\\\')
+        .replace('"', '\\"')
+
+android {
+    namespace 'com.truespeed.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.truespeed.app'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+        buildConfigField 'String', 'SPEEDTEST_SERVER_URL', "\"${escapedServerUrl}\""
+        manifestPlaceholders = [allowHttp: 'false']
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        debug {
+            manifestPlaceholders = [allowHttp: 'true']
+        }
+        release {
+            manifestPlaceholders = [allowHttp: 'false']
+        }
+    }
+}
