@@ -1,8 +1,8 @@
 # TrueSpeed
 
-TrueSpeed is an early Go foundation for a native iOS and Android network
-diagnostics app. Its local throughput test uses a small helper running on a
-computer or NAS on the same network as the phone. The helper does not require
+TrueSpeed is an early Go foundation for native iOS, Android, and macOS network
+diagnostics apps. Its local throughput test uses a small helper running on a
+computer or NAS on the same network as the device. The helper does not require
 an account or a hosted service.
 
 ## Run the LAN helper
@@ -65,7 +65,7 @@ limit by itself is not a hard cap on Cloud Run spend.
   permits together and is used by the mobile apps to produce an all-or-nothing
   test result.
 
-## Mobile network diagnostics
+## Network diagnostics
 
 The native apps show the current connection type and automatically attempt to
 refresh Wi-Fi details at startup; the **Refresh Wi-Fi details** button remains
@@ -92,6 +92,11 @@ iOS still requires the user to grant it. The iOS simulator may not provide
 SSID/BSSID. iOS does not expose Wi-Fi RSSI to ordinary apps, so no signal
 strength value is shown on iOS.
 
+The native macOS target uses CoreWLAN to report the SSID and BSSID. macOS
+requires Location Services to be enabled and the user to authorize TrueSpeed;
+the app does not collect location coordinates. In Xcode, select the
+`TrueSpeedMac` scheme to build and run the macOS app.
+
 For local development, use `http://127.0.0.1:8787` in the iOS Simulator and
 `http://10.0.2.2:8787` in the Android Emulator when Docker publishes port 8787
 on the development computer. A physical phone needs the computer's LAN IP
@@ -107,7 +112,7 @@ helper measures only the network path to the computer or NAS running it.
 ## Mobile CI packages
 
 The GitHub Actions workflow in `.github/workflows/mobile-packages.yml` builds
-both native apps on pushes to `main`, pull requests, and manual runs. Set
+both mobile apps on pushes to `main`, pull requests, and manual runs. Set
 the repository variable `SPEEDTEST_SERVER_URL` to bake a server URL into that
 build; if unset, the apps use `https://example.invalid`. Optionally set the
 repository variable `DATA_SIZE` to an integer MiB value from 2 to 64; it
