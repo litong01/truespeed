@@ -67,10 +67,11 @@ limit by itself is not a hard cap on Cloud Run spend.
 
 ## Mobile network diagnostics
 
-The native apps show the current connection type and provide prominent
-**Refresh Wi-Fi details** and **Run speed test** buttons. The configured server
-URL is not shown in the app. The build-time `DATA_SIZE` setting is an integer
-from 2 to 64 MiB: each test uploads that many MiB and downloads half as much.
+The native apps show the current connection type and automatically attempt to
+refresh Wi-Fi details at startup; the **Refresh Wi-Fi details** button remains
+available to refresh them again. The configured server URL is not shown in the
+app. The build-time `DATA_SIZE` setting is an integer from 2 to 64 MiB: each
+test uploads that many MiB and downloads half as much.
 The default is `DATA_SIZE=16`, so the test uploads 16 MiB and downloads 8 MiB
 through `POST /v1/speed-test`. Results are decimal Mbps measured by the client
 for each direction; the app displays results only when both transfers
@@ -86,9 +87,10 @@ device location.
 iOS can report the connection type and, when permitted, the SSID and BSSID. It
 requires the Access Wi-Fi Information entitlement and precise-location
 authorization; Apple may require enabling the entitlement for the app's
-provisioning profile. The iOS simulator may not provide SSID/BSSID. iOS does
-not expose Wi-Fi RSSI to ordinary apps, so signal strength is shown as
-unavailable there.
+provisioning profile. The app can request the necessary permission on startup;
+iOS still requires the user to grant it. The iOS simulator may not provide
+SSID/BSSID. iOS does not expose Wi-Fi RSSI to ordinary apps, so no signal
+strength value is shown on iOS.
 
 For local development, use `http://127.0.0.1:8787` in the iOS Simulator and
 `http://10.0.2.2:8787` in the Android Emulator when Docker publishes port 8787

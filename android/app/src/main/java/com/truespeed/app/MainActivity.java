@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
         try {
             speedTestClient = new SpeedTestClient(BuildConfig.SPEEDTEST_SERVER_URL, BuildConfig.DATA_SIZE);
         } catch (IOException e) {
-            configurationError = e.getMessage();
+            configurationError = "Internet error. Please try again later.";
         }
 
         int padding = (int) (20 * getResources().getDisplayMetrics().density);
@@ -70,7 +70,7 @@ public final class MainActivity extends Activity {
         refreshButton.setOnClickListener(view -> refreshWifiDetails(true));
         content.addView(refreshButton);
         wifiDetailsStatus = addNote(content,
-                "Tap Refresh Wi-Fi details to show the network name, AP address, and signal.");
+                "Wi-Fi details load at startup when permission is available. Tap Refresh Wi-Fi details to update them.");
         addNote(content,
                 "SSID/BSSID access uses Nearby devices permission on Android 13+, or location permission on older versions. TrueSpeed does not collect location.");
 
@@ -89,7 +89,7 @@ public final class MainActivity extends Activity {
         ScrollView scrollView = new ScrollView(this);
         scrollView.addView(content);
         setContentView(scrollView);
-        refreshNetworkInfo();
+        refreshWifiDetails(true);
     }
 
     @Override
@@ -111,7 +111,7 @@ public final class MainActivity extends Activity {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 refreshNetworkInfo();
             } else {
-                setWifiUnavailable("Wi-Fi details unavailable: permission was not granted.");
+                setWifiStatus("Unavailable", "Wi-Fi details unavailable: permission was not granted.");
             }
         }
     }
@@ -139,13 +139,13 @@ public final class MainActivity extends Activity {
         }
 
         if (!"Wi-Fi".equals(currentTransport)) {
-            setWifiUnavailable("Wi-Fi details are unavailable when not connected by Wi-Fi.");
+            setWifiStatus("Not applicable", "Wi-Fi details are not applicable when not connected by Wi-Fi.");
             return;
         }
         if (hasWifiPermission()) {
             readWifiDetails();
         } else if (wifiDetailsStatus != null) {
-            setWifiUnavailable("Tap Refresh Wi-Fi details to grant permission to read SSID/BSSID.");
+            setWifiStatus("Unavailable", "Tap Refresh Wi-Fi details to grant permission to read SSID/BSSID.");
         }
     }
 
@@ -176,7 +176,7 @@ public final class MainActivity extends Activity {
         try {
             WifiInfo info = connectedWifiInfo();
             if (info == null) {
-                setWifiUnavailable("Wi-Fi details are unavailable on this device.");
+                setWifiStatus("Unavailable", "Wi-Fi details are unavailable on this device.");
                 return;
             }
 
@@ -189,15 +189,15 @@ public final class MainActivity extends Activity {
             wifiSignal.setText(signal);
             wifiDetailsStatus.setText("Wi-Fi details updated.");
         } catch (SecurityException e) {
-            setWifiUnavailable("Wi-Fi details are unavailable. Check the required permission.");
+            setWifiStatus("Unavailable", "Wi-Fi details are unavailable. Check the required permission.");
         }
     }
 
-    private void setWifiUnavailable(String status) {
+    private void setWifiStatus(String value, String status) {
         if (wifiSsid != null) {
-            wifiSsid.setText("Unavailable");
-            wifiBssid.setText("Unavailable");
-            wifiSignal.setText("Unavailable");
+            wifiSsid.setText(value);
+            wifiBssid.setText(value);
+            wifiSignal.setText(value);
         }
         if (wifiDetailsStatus != null) {
             wifiDetailsStatus.setText(status);
@@ -248,8 +248,11 @@ public final class MainActivity extends Activity {
                     testStatus.setText("Test complete");
                 });
             } catch (IOException e) {
+                String message = e instanceof SpeedTestClient.RateLimitException
+                        ? ((SpeedTestClient.RateLimitException) e).userFriendlyMessage()
+                        : "Internet error. Please try again later.";
                 mainHandler.post(() -> {
-                    testStatus.setText("Test failed: " + e.getMessage());
+                    testStatus.setText(message);
                 });
             } finally {
                 mainHandler.post(this::endOperation);

@@ -49,6 +49,22 @@ struct SpeedTestClient {
         )
     }
 
+    func userFriendlyErrorMessage(for error: Error) -> String {
+        guard
+            let speedTestError = error as? SpeedTestError,
+            case let .serverStatus(status, retryAfter) = speedTestError,
+            status == 429
+        else {
+            return "Internet error. Please try again later."
+        }
+
+        if let retryAfter, let seconds = Int(retryAfter), seconds > 0 {
+            let unit = seconds == 1 ? "second" : "seconds"
+            return "TrueSpeed service is busy. Please try again in \(seconds) \(unit)."
+        }
+        return "TrueSpeed service is busy. Please try again later."
+    }
+
     private func endpoint(_ path: String, queryItems: [URLQueryItem] = []) throws -> URL {
         guard
             var components = URLComponents(string: baseURL),

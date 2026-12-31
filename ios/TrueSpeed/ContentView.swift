@@ -19,7 +19,6 @@ struct ContentView: View {
                             detailRow("Type", model.connectionType)
                             detailRow("Network name (SSID)", model.ssid)
                             detailRow("Access point (BSSID)", model.bssid)
-                            detailRow("Wi-Fi signal", model.signalStrength)
                             Button {
                                 model.refreshWiFiDetails()
                             } label: {

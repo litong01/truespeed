@@ -107,12 +107,33 @@ final class SpeedTestClient {
     }
 
     private static IOException httpError(HttpURLConnection connection, int status) {
-        String retryAfter = connection.getHeaderField("Retry-After");
-        String message = "Speed-test server returned HTTP " + status;
-        if (retryAfter != null) {
-            message += " (retry after " + retryAfter + " seconds)";
+        if (status == 429) {
+            return new RateLimitException(connection.getHeaderField("Retry-After"));
         }
-        return new IOException(message + ".");
+        return new IOException("Speed-test request failed.");
+    }
+
+    static final class RateLimitException extends IOException {
+        private final String retryAfter;
+
+        RateLimitException(String retryAfter) {
+            super("Rate limited");
+            this.retryAfter = retryAfter;
+        }
+
+        String userFriendlyMessage() {
+            if (retryAfter != null) {
+                try {
+                    int seconds = Integer.parseInt(retryAfter);
+                    if (seconds > 0) {
+                        String unit = seconds == 1 ? "second" : "seconds";
+                        return "TrueSpeed service is busy. Please try again in " + seconds + " " + unit + ".";
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            return "TrueSpeed service is busy. Please try again later.";
+        }
     }
 
     private static double bitsPerSecond(long bytes, long elapsedNanos) throws IOException {

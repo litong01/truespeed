@@ -15,13 +15,12 @@ final class DiagnosticsModel: NSObject, ObservableObject, @preconcurrency CLLoca
     @Published private(set) var testStatus = "Run a test to measure this connection."
     @Published private(set) var isBusy = false
 
-    let signalStrength = "Unavailable — iOS doesn’t expose Wi-Fi RSSI to apps."
-
     private let client: SpeedTestClient
     private let locationManager = CLLocationManager()
     private let pathMonitor = NWPathMonitor()
     private var hasWiFiConnection = false
     private var waitingForLocationPermission = false
+    private var didAutoRefreshWiFiDetails = false
 
     init(serverURL: String, dataSizeMiB: String) {
         client = SpeedTestClient(baseURL: serverURL, dataSizeMiB: dataSizeMiB)
@@ -32,12 +31,17 @@ final class DiagnosticsModel: NSObject, ObservableObject, @preconcurrency CLLoca
             let type = Self.connectionType(for: path)
             let usesWiFi = path.status == .satisfied && path.usesInterfaceType(.wifi)
             Task { @MainActor [weak self] in
-                self?.connectionType = type
-                self?.hasWiFiConnection = usesWiFi
+                guard let self else { return }
+                connectionType = type
+                hasWiFiConnection = usesWiFi
                 if !usesWiFi {
-                    self?.ssid = "Unavailable"
-                    self?.bssid = "Unavailable"
-                    self?.wifiDetailsStatus = "This device is not currently using Wi-Fi."
+                    ssid = "Not applicable"
+                    bssid = "Not applicable"
+                    wifiDetailsStatus = "Wi-Fi details are not applicable when not connected by Wi-Fi."
+                }
+                if usesWiFi && !didAutoRefreshWiFiDetails {
+                    didAutoRefreshWiFiDetails = true
+                    refreshWiFiDetails()
                 }
             }
         }
@@ -63,7 +67,7 @@ final class DiagnosticsModel: NSObject, ObservableObject, @preconcurrency CLLoca
                 uploadMbps = result.uploadMbps
                 testStatus = "Test complete"
             } catch {
-                testStatus = "Test failed: \(error.localizedDescription)"
+                testStatus = client.userFriendlyErrorMessage(for: error)
             }
         }
     }
